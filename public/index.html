@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kratos Battle Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --gold-dark: #8a6e2e;
+    --blood: #8b1a1a;
+    --blood-light: #c0392b;
+    --ink: #0d0d0d;
+    --parchment: #f4ede0;
+    --parchment-dark: #e8dcc8;
+    --stone: #2a2420;
+    --stone-light: #3d3530;
+    --mist: #5a5250;
+    --text-muted: #8a7d70;
+    --skill-attack: #c9a84c;
+    --skill-defence: #4a7fc9;
+    --hp-fill: #2d8a4e;
+    --hp-empty: #3d3530;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    color: var(--parchment);
+    font-family: 'Crimson Pro', Georgia, serif;
+    font-size: 18px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* Texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 4px),
+      repeating-linear-gradient(90deg, transparent, transparent 4px, rgba(255,255,255,0.008) 4px, rgba(255,255,255,0.008) 6px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 2.5rem 0 2rem;
+    border-bottom: 1px solid rgba(201,168,76,0.3);
+    margin-bottom: 2.5rem;
+  }
+
+  .header-eyebrow {
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  .header h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 900;
+    color: var(--gold-light);
+    text-shadow: 0 0 40px rgba(201,168,76,0.2);
+    letter-spacing: 2px;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+  }
+
+  .header-sub {
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: 16px;
+  }
+
+  /* Fighter cards */
+  .fighters-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1rem;
+    align-items: start;
+    margin-bottom: 2rem;
+  }
+
+  .vs-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cinzel', serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--blood-light);
+    padding-top: 1.5rem;
+  }
+
+  .fighter-card {
+    background: var(--stone);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 4px;
+    padding: 1.25rem;
+    transition: border-color 0.3s;
+  }
+
+  .fighter-card.winner-glow { border-color: var(--gold); box-shadow: 0 0 20px rgba(201,168,76,0.15); }
+  .fighter-card.loser-fade { opacity: 0.55; }
+
+  .fighter-name {
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold-light);
+    letter-spacing: 1px;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .fighter-name .type-badge {
+    font-family: 'Crimson Pro', serif;
+    font-size: 11px;
+    font-weight: 300;
+    color: var(--text-muted);
+    border: 1px solid rgba(90,82,80,0.5);
+    border-radius: 2px;
+    padding: 1px 6px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .hp-bar-wrap { margin-bottom: 1rem; }
+  .hp-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .hp-label strong { color: var(--parchment); font-weight: 400; }
+  .hp-track {
+    height: 8px;
+    background: var(--hp-empty);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .hp-fill {
+    height: 100%;
+    background: var(--hp-fill);
+    border-radius: 2px;
+    transition: width 0.5s ease, background 0.5s;
+  }
+  .hp-fill.danger { background: var(--blood-light); }
+  .hp-fill.critical { background: #6b1414; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+  .stat-row .skey { color: var(--text-muted); }
+  .stat-row .sval { color: var(--parchment); font-weight: 400; }
+
+  /* Skills row */
+  .skills-row {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .skill-tag {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    border: 1px solid;
+  }
+  .skill-tag.atk { color: var(--gold); border-color: rgba(201,168,76,0.4); background: rgba(201,168,76,0.06); }
+  .skill-tag.def { color: #7aacdf; border-color: rgba(74,127,201,0.4); background: rgba(74,127,201,0.06); }
+
+  /* Controls */
+  .controls {
+    text-align: center;
+    margin: 1.5rem 0 2rem;
+  }
+
+  .btn-battle {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--gold);
+    border: 1px solid var(--gold);
+    padding: 0.7rem 2.5rem;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+  .btn-battle:hover:not(:disabled) {
+    background: rgba(201,168,76,0.1);
+    box-shadow: 0 0 20px rgba(201,168,76,0.1);
+  }
+  .btn-battle:disabled { opacity: 0.4; cursor: default; }
+  .btn-battle.loading { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+  /* Result banner */
+  .result-banner {
+    text-align: center;
+    padding: 1.25rem;
+    background: var(--stone);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 4px;
+    margin-bottom: 2rem;
+  }
+  .result-winner {
+    font-family: 'Cinzel', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gold-light);
+    margin-bottom: 0.25rem;
+  }
+  .result-reason { font-style: italic; color: var(--text-muted); font-size: 15px; }
+  .result-meta {
+    margin-top: 0.5rem;
+    font-size: 13px;
+    color: var(--mist);
+    font-family: 'Cinzel', serif;
+    letter-spacing: 1px;
+  }
+
+  /* Battle log */
+  .log-section { margin-top: 1.5rem; }
+  .log-title {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .log-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(201,168,76,0.2);
+  }
+
+  .turn-list { display: flex; flex-direction: column; gap: 6px; }
+
+  .turn-row {
+    display: grid;
+    grid-template-columns: 40px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    background: var(--stone);
+    border-left: 2px solid transparent;
+    border-radius: 2px;
+    padding: 0.6rem 0.9rem;
+    font-size: 15px;
+    transition: border-color 0.3s;
+  }
+  .turn-row.miss { border-left-color: var(--mist); }
+  .turn-row.skill-atk { border-left-color: var(--gold); }
+  .turn-row.skill-def { border-left-color: #4a7fc9; }
+  .turn-row.skill-both { border-left-color: #9b59b6; }
+  .turn-row.normal { border-left-color: rgba(255,255,255,0.1); }
+
+  .turn-num {
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    color: var(--mist);
+    text-align: center;
+    letter-spacing: 1px;
+  }
+
+  .turn-desc { color: var(--parchment-dark); }
+  .turn-desc .actor { color: var(--parchment); font-weight: 400; }
+  .turn-desc .skill-name { font-style: italic; }
+  .turn-desc .skill-name.atk { color: var(--gold); }
+  .turn-desc .skill-name.def { color: #7aacdf; }
+
+  .turn-right { text-align: right; white-space: nowrap; }
+  .turn-dmg {
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--blood-light);
+  }
+  .turn-hp {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* History table */
+  .history-section { margin-top: 3rem; }
+  .history-title {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--mist);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .history-title::after {
+    content: ''; flex: 1; height: 1px;
+    background: rgba(255,255,255,0.06);
+  }
+
+  .history-list { display: flex; flex-direction: column; gap: 4px; }
+  .history-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 1fr 60px;
+    gap: 8px;
+    align-items: center;
+    padding: 0.4rem 0.75rem;
+    border-radius: 2px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+    color: var(--text-muted);
+  }
+  .history-row:hover { background: var(--stone-light); }
+  .history-row .h-id { font-family: 'Cinzel', serif; font-size: 11px; color: var(--mist); }
+  .history-row .h-winner { color: var(--parchment); }
+  .history-row .h-winner.kratos { color: var(--gold); }
+  .history-row .h-turns { text-align: right; font-size: 12px; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--mist);
+    font-style: italic;
+    font-size: 16px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--ink); }
+  ::-webkit-scrollbar-thumb { background: var(--stone-light); border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    .fighters-grid { grid-template-columns: 1fr; }
+    .vs-badge { padding: 0.25rem 0; }
+    .stat-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header class="header">
+    <div class="header-eyebrow">The Chronicles of</div>
+    <h1>Kratos</h1>
+    <div class="header-sub">Battle Simulation Engine</div>
+  </header>
+
+  <!-- Fighter cards — populated by JS -->
+  <div class="fighters-grid" id="fighters-grid">
+    <div class="fighter-card" id="card-hero">
+      <div class="empty-state" style="padding: 2rem 0;">
+        <span style="font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 2px;">HERO</span>
+      </div>
+    </div>
+    <div class="vs-badge">VS</div>
+    <div class="fighter-card" id="card-monster">
+      <div class="empty-state" style="padding: 2rem 0;">
+        <span style="font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 2px;">MONSTER</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn-battle" id="btn-battle" onclick="startBattle()">
+      Begin Battle
+    </button>
+  </div>
+
+  <!-- Result banner -->
+  <div id="result-banner" style="display:none;" class="result-banner"></div>
+
+  <!-- Battle log -->
+  <div class="log-section" id="log-section" style="display:none;">
+    <div class="log-title">Battle Log</div>
+    <div class="turn-list" id="turn-list"></div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section" id="history-section">
+    <div class="history-title">Past Battles</div>
+    <div class="history-list" id="history-list">
+      <div class="empty-state">No battles recorded yet.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = 'http://localhost:8080/api.php';
+
+// ── Utility ────────────────────────────────────────────────────────────────
+async function apiFetch(params) {
+  const url = API + '?' + new URLSearchParams(params);
+  const res = await fetch(url);
+  return res.json();
+}
+
+function hpClass(pct) {
+  if (pct <= 0.25) return 'critical';
+  if (pct <= 0.5)  return 'danger';
+  return '';
+}
+
+function buildFighterCard(entity, skills = [], side = 'hero') {
+  const isHero = side === 'hero';
+  const hpPct  = entity.health / entity.maxHealth;
+
+  const skillsHtml = skills.length ? `
+    <div class="skills-row">
+      ${skills.map(s => `<span class="skill-tag ${s.type}">${s.name}</span>`).join('')}
+    </div>` : '';
+
+  return `
+    <div class="fighter-name">
+      ${entity.name}
+      <span class="type-badge">${isHero ? 'Hero' : 'Monster'}</span>
+    </div>
+    <div class="hp-bar-wrap">
+      <div class="hp-label">
+        <span>HP</span>
+        <strong>${entity.health} / ${entity.maxHealth}</strong>
+      </div>
+      <div class="hp-track">
+        <div class="hp-fill ${hpClass(hpPct)}" style="width:${Math.round(hpPct*100)}%"></div>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-row"><span class="skey">Strength</span><span class="sval">${entity.strength}</span></div>
+      <div class="stat-row"><span class="skey">Defence</span><span class="sval">${entity.defence}</span></div>
+      <div class="stat-row"><span class="skey">Speed</span><span class="sval">${entity.speed}</span></div>
+      <div class="stat-row"><span class="skey">Luck</span><span class="sval">${entity.luck}</span></div>
+    </div>
+    ${skillsHtml}
+  `;
+}
+
+function buildTurnRow(t) {
+  let rowClass = 'normal';
+  let descHtml = '';
+  let rightHtml = '';
+
+  if (t.missed) {
+    rowClass = 'miss';
+    descHtml = `<span class="actor">${t.attacker}</span> attacks <span class="actor">${t.defender}</span> — <em style="color:var(--mist)">missed! (defender got lucky)</em>`;
+    rightHtml = `<div class="turn-dmg" style="color:var(--mist)">—</div><div class="turn-hp">HP: ${t.defenderHealth}</div>`;
+  } else {
+    const hasAtk = !!t.attackSkill;
+    const hasDef = !!t.defenceSkill;
+    rowClass = hasAtk && hasDef ? 'skill-both' : hasAtk ? 'skill-atk' : hasDef ? 'skill-def' : 'normal';
+
+    let atkSkillHtml = hasAtk ? ` <span class="skill-name atk">⚡ ${t.attackSkill}</span>` : '';
+    let defSkillHtml = hasDef ? ` <span class="skill-name def">🛡 ${t.defenceSkill}</span>` : '';
+
+    descHtml = `<span class="actor">${t.attacker}</span> strikes <span class="actor">${t.defender}</span>${atkSkillHtml}${defSkillHtml}`;
+
+    const dmgModified = t.baseDamage !== t.finalDamage;
+    const dmgStr = dmgModified
+      ? `<span style="text-decoration:line-through;opacity:0.4;font-size:12px">${t.baseDamage}</span> ${t.finalDamage}`
+      : `${t.finalDamage}`;
+
+    rightHtml = `<div class="turn-dmg">-${dmgStr}</div><div class="turn-hp">HP: ${t.defenderHealth}</div>`;
+  }
+
+  return `
+    <div class="turn-row ${rowClass}">
+      <div class="turn-num">T${t.turn}</div>
+      <div class="turn-desc">${descHtml}</div>
+      <div class="turn-right">${rightHtml}</div>
+    </div>
+  `;
+}
+
+// ── Main battle function ───────────────────────────────────────────────────
+async function startBattle() {
+  const btn = document.getElementById('btn-battle');
+  btn.disabled = true;
+  btn.textContent = 'Fighting…';
+  btn.classList.add('loading');
+
+  document.getElementById('result-banner').style.display = 'none';
+  document.getElementById('log-section').style.display = 'none';
+
+  try {
+    const data = await apiFetch({ action: 'battle' });
+    if (!data.success) throw new Error(data.error);
+
+    const { result } = data;
+    const heroData    = result.heroStats;
+    const monsterData = result.monsterStats;
+
+    const heroWon    = result.winner === heroData.name;
+    const monsterWon = result.winner === monsterData.name;
+
+    // Update HP in stats to final value from last turn
+    if (result.turns.length) {
+      const lastTurn = result.turns[result.turns.length - 1];
+      heroData.health    = lastTurn.attacker === heroData.name    ? lastTurn.attackerHealth : lastTurn.defenderHealth;
+      monsterData.health = lastTurn.attacker === monsterData.name ? lastTurn.attackerHealth : lastTurn.defenderHealth;
+    }
+
+    // Fighter cards
+    const cardHero    = document.getElementById('card-hero');
+    const cardMonster = document.getElementById('card-monster');
+
+    cardHero.innerHTML    = buildFighterCard(heroData,    [{name:'Rapid Fire', type:'atk'},{name:'Magic Armour', type:'def'}], 'hero');
+    cardMonster.innerHTML = buildFighterCard(monsterData, [], 'monster');
+
+    cardHero.className    = 'fighter-card' + (heroWon ? ' winner-glow' : monsterWon ? ' loser-fade' : '');
+    cardMonster.className = 'fighter-card' + (monsterWon ? ' winner-glow' : heroWon ? ' loser-fade' : '');
+
+    // Result banner
+    const banner = document.getElementById('result-banner');
+    const winnerText = result.winner ? `${result.winner} is victorious` : 'Draw';
+    banner.innerHTML = `
+      <div class="result-winner">${winnerText}</div>
+      <div class="result-reason">${result.reason}</div>
+      <div class="result-meta">Battle #${data.battleId} &nbsp;·&nbsp; ${result.totalTurns} turn${result.totalTurns !== 1 ? 's' : ''}</div>
+    `;
+    banner.style.display = 'block';
+
+    // Turn log
+    const turnList = document.getElementById('turn-list');
+    turnList.innerHTML = result.turns.map(buildTurnRow).join('');
+    document.getElementById('log-section').style.display = 'block';
+
+    // Refresh history
+    await loadHistory();
+
+  } catch (err) {
+    const banner = document.getElementById('result-banner');
+    banner.innerHTML = `<div class="result-reason" style="color:var(--blood-light)">Error: ${err.message}</div>`;
+    banner.style.display = 'block';
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Battle Again';
+  btn.classList.remove('loading');
+}
+
+// ── History ────────────────────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const data = await apiFetch({ action: 'history', limit: 10 });
+    if (!data.success) return;
+
+    const list = document.getElementById('history-list');
+    if (!data.history.length) {
+      list.innerHTML = '<div class="empty-state">No battles recorded yet.</div>';
+      return;
+    }
+
+    list.innerHTML = data.history.map(row => `
+      <div class="history-row" onclick="viewBattle(${row.id})">
+        <span class="h-id">#${row.id}</span>
+        <span class="h-winner ${row.winner === 'Kratos' ? 'kratos' : ''}">${row.winner || 'Draw'}</span>
+        <span style="font-size:13px; color:var(--mist)">${row.fought_at.replace('T', ' ').slice(0, 16)}</span>
+        <span class="h-turns">${row.total_turns} turns</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    // silent fail for history
+  }
+}
+
+async function viewBattle(id) {
+  try {
+    const data = await apiFetch({ action: 'detail', id });
+    if (!data.success) return;
+
+    const { battle } = data;
+    const result = {
+      winner:       battle.winner,
+      reason:       battle.reason,
+      totalTurns:   battle.total_turns,
+      heroStats:    battle.hero_stats,
+      monsterStats: battle.monster_stats,
+      turns:        battle.turns_log,
+    };
+
+    // Reuse same render pipeline
+    const heroData    = { ...result.heroStats };
+    const monsterData = { ...result.monsterStats };
+
+    if (result.turns && result.turns.length) {
+      const lastTurn = result.turns[result.turns.length - 1];
+      heroData.health    = lastTurn.attacker === heroData.name    ? lastTurn.attackerHealth : lastTurn.defenderHealth;
+      monsterData.health = lastTurn.attacker === monsterData.name ? lastTurn.attackerHealth : lastTurn.defenderHealth;
+    }
+
+    const heroWon    = result.winner === heroData.name;
+    const monsterWon = result.winner === monsterData.name;
+
+    const cardHero    = document.getElementById('card-hero');
+    const cardMonster = document.getElementById('card-monster');
+
+    cardHero.innerHTML    = buildFighterCard(heroData,    [{name:'Rapid Fire', type:'atk'},{name:'Magic Armour', type:'def'}], 'hero');
+    cardMonster.innerHTML = buildFighterCard(monsterData, [], 'monster');
+
+    cardHero.className    = 'fighter-card' + (heroWon ? ' winner-glow' : monsterWon ? ' loser-fade' : '');
+    cardMonster.className = 'fighter-card' + (monsterWon ? ' winner-glow' : heroWon ? ' loser-fade' : '');
+
+    const banner = document.getElementById('result-banner');
+    const winnerText = result.winner ? `${result.winner} is victorious` : 'Draw';
+    banner.innerHTML = `
+      <div class="result-winner">${winnerText}</div>
+      <div class="result-reason">${result.reason}</div>
+      <div class="result-meta">Battle #${id} &nbsp;·&nbsp; ${result.totalTurns} turn${result.totalTurns !== 1 ? 's' : ''} &nbsp;·&nbsp; archived</div>
+    `;
+    banner.style.display = 'block';
+
+    const turnList = document.getElementById('turn-list');
+    turnList.innerHTML = (result.turns || []).map(buildTurnRow).join('');
+    document.getElementById('log-section').style.display = 'block';
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+// Boot
+loadHistory();
+</script>
+</body>
+</html>
