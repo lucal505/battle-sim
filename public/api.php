@@ -41,9 +41,12 @@ try {
 
         // fetch battle history
         case 'history':
-            $limit   = min((int) ($_GET['limit'] ?? 20), 100);
+            $limit   = min((int) ($_GET['limit'] ?? 10), 100);
             $history = $logger->getHistory($limit);
-            echo json_encode(['success' => true, 'history' => $history]);
+            echo json_encode([
+                'success' => true,
+                'history' => $history
+            ]);
             break;
 
         // fetch single battle detail
@@ -53,17 +56,29 @@ try {
 
             if ($battle === null) {
                 http_response_code(404);
-                echo json_encode(['success' => false, 'error' => 'Battle not found.']);
+                echo json_encode([
+                    'success' => false,
+                    'error' => 'Battle not found.'
+                ]);
             } else {
-                echo json_encode(['success' => true, 'battle' => $battle]);
+                echo json_encode([
+                    'success' => true,
+                    'battle' => $battle
+                ]);
             }
             break;
 
         default:
             http_response_code(400);
-            echo json_encode(['success' => false, 'error' => 'Unknown action.']);
+            echo json_encode([
+                'success' => false,
+                'error' => 'Unknown action.'
+            ]);
     }
 } catch (Throwable $e) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+    echo json_encode([
+        'success' => false,
+        'error' => $e->getMessage()
+    ]);
 }
